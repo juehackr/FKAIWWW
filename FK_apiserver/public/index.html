@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Flow Node - 服务状态</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 16px;
+            padding: 40px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.15);
+            max-width: 500px;
+            width: 100%;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 1.8rem;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 8px;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 0.95rem;
+        }
+
+        .status-container {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .status-dot {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #f59e0b;
+            box-shadow: 0 0 12px rgba(245, 158, 11, 0.5);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .status-text {
+            font-size: 1.3rem;
+            font-weight: 600;
+            color: #f59e0b;
+        }
+
+        .status-detail {
+            padding: 15px;
+            background: #f8fafc;
+            border-radius: 10px;
+            font-size: 0.95rem;
+            color: #666;
+            line-height: 1.8;
+            margin-bottom: 20px;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 14px;
+            font-size: 1rem;
+            font-weight: 600;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            transition: all 0.3s ease;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        .upload-section {
+            margin-top: 25px;
+            padding-top: 25px;
+            border-top: 1px solid #e5e7eb;
+        }
+
+        .upload-section h2 {
+            color: #333;
+            font-size: 1.15rem;
+            margin-bottom: 15px;
+        }
+
+        .field-label {
+            display: block;
+            color: #555;
+            font-size: 0.9rem;
+            font-weight: 600;
+            margin-bottom: 7px;
+        }
+
+        .file-input,
+        .text-input {
+            width: 100%;
+            margin-bottom: 14px;
+            padding: 10px;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+            background: #fff;
+            color: #444;
+            font-size: 0.9rem;
+        }
+
+        .file-input:focus,
+        .text-input:focus {
+            outline: 2px solid rgba(102, 126, 234, 0.25);
+            border-color: #667eea;
+        }
+
+        .upload-btn {
+            margin-top: 2px;
+        }
+
+        .upload-btn:disabled {
+            cursor: wait;
+            opacity: 0.65;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .upload-result {
+            display: none;
+            max-height: 260px;
+            overflow: auto;
+            margin-top: 15px;
+            padding: 12px;
+            border-radius: 8px;
+            background: #111827;
+            color: #d1fae5;
+            font: 0.8rem/1.5 Consolas, 'Courier New', monospace;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .footer {
+            text-align: center;
+            margin-top: 20px;
+            color: #999;
+            font-size: 0.85rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>AI Flow Node</h1>
+            <p>智能工作流节点服务</p>
+        </div>
+
+        <div class="status-container">
+            <div class="status-dot" id="statusDot"></div>
+            <span class="status-text" id="statusText">检测中...</span>
+        </div>
+
+        <div class="status-detail" id="statusDetail"></div>
+
+        <button class="btn" onclick="checkStatus()">刷新状态</button>
+
+        <section class="upload-section" style="display: none;">
+            <h2>文件上传测试</h2>
+            <label class="field-label" for="uploadFile">选择文件</label>
+            <input class="file-input" id="uploadFile" type="file" required>
+
+            <label class="field-label" for="uploadSubfolder">子目录（可选）</label>
+            <input class="text-input" id="uploadSubfolder" type="text" placeholder="例如：test">
+
+            <button class="btn upload-btn" id="uploadButton" onclick="uploadFile()">上传文件</button>
+            <pre class="upload-result" id="uploadResult"></pre>
+        </section>
+
+        <div class="footer">
+          
+        </div>
+    </div>
+
+    <script>
+        async function checkStatus() {
+            const statusDot = document.getElementById('statusDot');
+            const statusText = document.getElementById('statusText');
+            const statusDetail = document.getElementById('statusDetail');
+            
+            statusDot.style.background = '#f59e0b';
+            statusDot.style.boxShadow = '0 0 12px rgba(245, 158, 11, 0.5)';
+            statusText.textContent = '检测中...';
+            statusText.style.color = '#f59e0b';
+            statusDetail.innerHTML = '';
+
+            try {
+                const response = await fetch('/api/status');
+                const data = await response.json();
+                
+                statusDot.style.background = '#10b981';
+                statusDot.style.boxShadow = '0 0 12px rgba(16, 185, 129, 0.5)';
+                statusText.textContent = '服务运行正常';
+                statusText.style.color = '#10b981';
+                statusDetail.innerHTML = `
+                    <p><strong>OEM ID:</strong> ${data.oemid}</p>
+                    <p><strong>时间:</strong> ${new Date(data.timestamp).toLocaleString('zh-CN')}</p>
+                    <p><strong>消息:</strong> ${data.message}</p>
+                `;
+            } catch (error) {
+                statusDot.style.background = '#ef4444';
+                statusDot.style.boxShadow = '0 0 12px rgba(239, 68, 68, 0.5)';
+                statusText.textContent = '服务异常';
+                statusText.style.color = '#ef4444';
+                statusDetail.innerHTML = `<p>错误: ${error.message}</p>`;
+            }
+        }
+
+        async function uploadFile() {
+            const fileInput = document.getElementById('uploadFile');
+            const subfolderInput = document.getElementById('uploadSubfolder');
+            const uploadButton = document.getElementById('uploadButton');
+            const uploadResult = document.getElementById('uploadResult');
+            const file = fileInput.files[0];
+
+            if (!file) {
+                uploadResult.style.display = 'block';
+                uploadResult.textContent = JSON.stringify({ success: false, message: '请先选择文件' }, null, 2);
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('filename', file.name);
+            formData.append('image', file, file.name);
+            formData.append('type', '');
+            if (subfolderInput.value.trim()) {
+                formData.append('subfolder', subfolderInput.value.trim());
+            }
+
+            uploadButton.disabled = true;
+            uploadButton.textContent = '上传中...';
+            uploadResult.style.display = 'block';
+            uploadResult.textContent = '正在上传，请稍候...';
+
+            try {
+                const response = await fetch('/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+                const text = await response.text();
+                let result;
+                try {
+                    result = JSON.parse(text);
+                } catch (error) {
+                    result = { status: response.status, response: text };
+                }
+                uploadResult.textContent = JSON.stringify(result, null, 2);
+            } catch (error) {
+                uploadResult.textContent = JSON.stringify({
+                    success: false,
+                    message: '上传请求失败',
+                    error: error.message
+                }, null, 2);
+            } finally {
+                uploadButton.disabled = false;
+                uploadButton.textContent = '上传文件';
+            }
+        }
+
+        window.onload = checkStatus;
+    </script>
+</body>
+</html>
